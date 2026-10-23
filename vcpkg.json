@@ -1,0 +1,8 @@
+{
+  "name": "loophero-mcp",
+  "version-string": "0.1.0",
+  "dependencies": [
+    "nlohmann-json"
+  ],
+  "builtin-baseline": "65a2c2391af39b773f83f91e0ab6c8ced8f9c727"
+}
