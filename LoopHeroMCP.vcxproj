@@ -84,9 +84,12 @@
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClCompile Include="src\DataTools.cpp" />
     <ClCompile Include="src\dllmain.cpp" />
+    <ClCompile Include="src\ExpeditionTools.cpp" />
     <ClCompile Include="src\GameThread.cpp" />
     <ClCompile Include="src\GameTools.cpp" />
+    <ClCompile Include="src\Gml.cpp" />
     <ClCompile Include="src\HttpServer.cpp" />
     <ClCompile Include="src\McpServer.cpp" />
     <ClCompile Include="SDK\Plugins\API Definitions\APIDefs.cpp" />
@@ -98,6 +101,7 @@
   <ItemGroup>
     <ClInclude Include="src\GameThread.hpp" />
     <ClInclude Include="src\GameTools.hpp" />
+    <ClInclude Include="src\Gml.hpp" />
     <ClInclude Include="src\HttpServer.hpp" />
     <ClInclude Include="src\Json.hpp" />
     <ClInclude Include="src\McpServer.hpp" />

@@ -11,11 +11,7 @@ static std::unique_ptr<McpServer> g_Mcp;
 static HttpServer g_Http;
 
 static const char* MCP_INSTRUCTIONS =
-	"Reads and changes the state of a running Loop Hero game (GameMaker, through YYToolkit). "
-	"Start with game_overview to see which objects are alive. Useful objects: o_hero (the hero during an expedition), "
-	"o_enemy, o_card (cards in hand), o_item (inventory and equipment), o_road (loop tiles), o_controller and o_camp_controller. "
-	"Use list_instances to get instance ids, then get_variables to read them; the global variables hold most of the run state. "
-	"set_variable and call_function change the live game, so confirm with the user first.";
+	"Reads and changes the state of a running Loop Hero game (GameMaker, through YYToolkit).";
 
 // options.ini next to the game executable
 static std::string GetOptionsPath()
@@ -77,8 +73,22 @@ DllExport YYTKStatus PluginEntry(YYTKPlugin* PluginObject)
 		return YYTK_FAIL;
 	}
 
-	g_Mcp = std::make_unique<McpServer>("loophero-mcp", gPluginVersion, MCP_INSTRUCTIONS);
-	RegisterGameTools(*g_Mcp);
+	std::string Instructions = MCP_INSTRUCTIONS;
+	std::vector<const ToolCategory*> Enabled;
+	for (const ToolCategory& Category : GetToolCategories())
+	{
+		if (atoi(ReadSetting(Category.Setting, "1").c_str()) == 0)
+		{
+			Misc::Print(std::string(Category.Setting) + " are disabled in options.ini");
+			continue;
+		}
+		Enabled.push_back(&Category);
+		Instructions += std::string(" ") + Category.Instructions;
+	}
+
+	g_Mcp = std::make_unique<McpServer>("loophero-mcp", gPluginVersion, Instructions);
+	for (const ToolCategory* Category : Enabled)
+		Category->Register(*g_Mcp);
 
 	std::string Bind = ReadSetting("Bind", "127.0.0.1");
 	int Port = atoi(ReadSetting("Port", "8787").c_str());
