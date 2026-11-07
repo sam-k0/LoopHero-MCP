@@ -34,6 +34,12 @@ Only change `Bind` (e.g. to `0.0.0.0`) if you want other machines to reach the s
 | `get_variables` | Variables of an instance or the globals, arrays and structs expanded up to `max_depth` |
 | `set_variable` | Sets an instance or global variable |
 | `call_function` | Calls any GML builtin function |
+| `get_cards` | Cards in hand, free hand slots, and every card with its deck status (in deck, unlocked, locked) |
+| `add_cards` | Puts cards into the hand by `card_index`, like the game's give-cards cheat |
+| `remove_cards` | Discards cards from the hand the way the game does when the hand overflows |
+
+`add_cards` and `remove_cards` run game scripts as the card (`__card_name`, `card_destroy`). Builtins can't do that, so
+the work is queued and runs from the code execute callback during the card's next event.
 
 Tool calls are queued and run on the game thread once per frame (in the `Present` callback), so they only run while
 the game renders. If a call waits longer than 10 seconds it fails with a timeout.

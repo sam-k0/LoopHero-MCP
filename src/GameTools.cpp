@@ -7,7 +7,8 @@ const std::vector<ToolCategory>& GetToolCategories()
 		{
 			"ExpeditionTools",
 			"Expedition tools: start with expedition_overview (paused, loop, battle, hero hp). "
-			"player_state has the hero's hp and xp, get_equipment the equipped items, the inventory and the hero's stats.",
+			"player_state has the hero's hp and xp, get_equipment the equipped items, the inventory and the hero's stats. "
+			"get_cards lists the hand and the deck; add_cards and remove_cards change the hand, so confirm with the user first.",
 			RegisterExpeditionTools,
 		},
 		{

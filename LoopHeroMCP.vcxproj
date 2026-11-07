@@ -91,6 +91,7 @@
     <ClCompile Include="src\GameTools.cpp" />
     <ClCompile Include="src\Gml.cpp" />
     <ClCompile Include="src\HttpServer.cpp" />
+    <ClCompile Include="src\InstanceContext.cpp" />
     <ClCompile Include="src\McpServer.cpp" />
     <ClCompile Include="SDK\Plugins\API Definitions\APIDefs.cpp" />
     <ClCompile Include="SDK\Plugins\Plugins.cpp" />
@@ -103,6 +104,7 @@
     <ClInclude Include="src\GameTools.hpp" />
     <ClInclude Include="src\Gml.hpp" />
     <ClInclude Include="src\HttpServer.hpp" />
+    <ClInclude Include="src\InstanceContext.hpp" />
     <ClInclude Include="src\Json.hpp" />
     <ClInclude Include="src\McpServer.hpp" />
     <ClInclude Include="src\Plugin.hpp" />

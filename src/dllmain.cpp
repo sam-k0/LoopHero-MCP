@@ -4,9 +4,11 @@
 #include "GameThread.hpp"
 #include "GameTools.hpp"
 #include "HttpServer.hpp"
+#include "InstanceContext.hpp"
 #include "McpServer.hpp"
 
 static CallbackAttributes_t* g_pFrameCallback = nullptr;
+static CallbackAttributes_t* g_pCodeCallback = nullptr;
 static std::unique_ptr<McpServer> g_Mcp;
 static HttpServer g_Http;
 
@@ -44,6 +46,14 @@ static YYTKStatus FrameCallback(YYTKEventBase* pEvent, void* OptionalArgument)
 	return YYTK_OK;
 }
 
+// Runs before every object event, gives queued work its instance as self
+static YYTKStatus CodeCallback(YYTKEventBase* pEvent, void* OptionalArgument)
+{
+	auto* CodeEvent = static_cast<YYTKCodeEvent*>(pEvent);
+	InstanceContext::OnCodeExecute(std::get<0>(CodeEvent->Arguments()));
+	return YYTK_OK;
+}
+
 static YYTKStatus PluginUnload()
 {
 	GameThread::Shutdown();
@@ -51,6 +61,8 @@ static YYTKStatus PluginUnload()
 
 	if (g_pFrameCallback)
 		PmRemoveCallback(g_pFrameCallback);
+	if (g_pCodeCallback)
+		PmRemoveCallback(g_pCodeCallback);
 
 	Misc::Print("Stopped");
 	return YYTK_OK;
@@ -72,6 +84,9 @@ DllExport YYTKStatus PluginEntry(YYTKPlugin* PluginObject)
 		Misc::Print("PmCreateCallback failed with " + std::to_string(Status), CLR_RED);
 		return YYTK_FAIL;
 	}
+
+	if (YYTKStatus Status = PmCreateCallback(PluginAttributes, g_pCodeCallback, CodeCallback, EVT_CODE_EXECUTE, nullptr))
+		Misc::Print("PmCreateCallback (code execute) failed with " + std::to_string(Status) + ", the card tools won't work", CLR_RED);
 
 	std::string Instructions = MCP_INSTRUCTIONS;
 	std::vector<const ToolCategory*> Enabled;
