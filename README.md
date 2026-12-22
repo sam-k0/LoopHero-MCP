@@ -1,6 +1,6 @@
 # Loop Hero MCP
 
-A YYToolkit plugin that runs an [MCP](https://modelcontextprotocol.io) server inside Loop Hero, letting AI assistants inspect and change the running game. It uses Streamable HTTP (plain JSON responses, no SSE or sessions) at `http://127.0.0.1:8787/mcp`.
+A YYToolkit plugin that runs an [MCP](https://modelcontextprotocol.io) server inside Loop Hero, letting AI assistants inspect and change the running game. It uses Streamable HTTP (plain JSON responses, no SSE or sessions) at `http://127.0.0.1:8787/mcp` by default. 
 
 ## Features
 
