@@ -199,8 +199,53 @@ namespace
 		return Status == 0 ? "unlocked" : "locked";
 	}
 
-	// Name from the game's language file (local/lang_<global.lang>.ini, [cardroad] crd<index>_1), empty if there is none
-	std::string CardName(int CardIndex)
+	bool StructHas(const YYRValue& Struct, const std::string& Name)
+	{
+		return KindOf(Struct) == VALUE_OBJECT && static_cast<bool>(Call("variable_struct_exists", { Struct, Name }));
+	}
+
+	YYRValue StructGet(const YYRValue& Struct, const std::string& Name)
+	{
+		return Call("variable_struct_get", { Struct, Name });
+	}
+
+	// The game keeps its loaded language data in global.texts as nested structs:
+	// texts.sectionMap.cardroad.pairs["crd<index>_1"].pair.val. Reading it in memory also sees
+	// names added or changed at runtime (e.g. by mods with custom cards).
+	std::string CardNameFromTexts(int CardIndex)
+	{
+		YYRValue Texts = ReadVariable(INSTANCE_GLOBAL, "texts");
+		if (!StructHas(Texts, "sectionMap"))
+			return "";
+
+		YYRValue Sections = StructGet(Texts, "sectionMap");
+		if (!StructHas(Sections, "cardroad"))
+			return "";
+
+		YYRValue Road = StructGet(Sections, "cardroad");
+		if (!StructHas(Road, "pairs"))
+			return "";
+
+		YYRValue Pairs = StructGet(Road, "pairs");
+		std::string Key = "crd" + std::to_string(CardIndex) + "_1";
+		if (!StructHas(Pairs, Key))
+			return "";
+
+		YYRValue Entry = StructGet(Pairs, Key);
+		if (!StructHas(Entry, "pair"))
+			return "";
+
+		YYRValue Pair = StructGet(Entry, "pair");
+		if (!StructHas(Pair, "val"))
+			return "";
+
+		YYRValue Value = StructGet(Pair, "val");
+		return KindOf(Value) == VALUE_STRING ? ToStdString(Value) : "";
+	}
+
+	// Fallback to the game's language file (local/lang_<global.lang>.ini, [cardroad] crd<index>_1),
+	// empty if there is none
+	std::string CardNameFromFile(int CardIndex)
 	{
 		char Exe[MAX_PATH] = { 0 };
 		GetModuleFileNameA(nullptr, Exe, MAX_PATH);
