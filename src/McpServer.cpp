@@ -1,4 +1,5 @@
 #include "McpServer.hpp"
+#include "Plugin.hpp"
 #include <stdexcept>
 #include <algorithm>
 #include <cstring>
@@ -29,6 +30,19 @@ namespace
 			return nullptr;
 		auto It = Object.find(Key);
 		return It == Object.end() ? nullptr : &*It;
+	}
+
+	void CollectToolName(const Json& Message, std::vector<std::string>& Tools)
+	{
+		if (!Message.is_object())
+			return;
+		const Json* Method = Find(Message, "method");
+		if (!Method || !Method->is_string() || *Method != "tools/call")
+			return;
+		const Json* Params = Find(Message, "params");
+		const Json* Name = Params ? Find(*Params, "name") : nullptr;
+		if (Name && Name->is_string())
+			Tools.push_back(Name->get<std::string>());
 	}
 
 	Json ErrorMessage(const Json& Id, int Code, const std::string& Message)
@@ -77,8 +91,8 @@ std::string DumpJson(const Json& Value)
 	return Value.dump(-1, ' ', false, Json::error_handler_t::replace);
 }
 
-McpServer::McpServer(std::string Name, std::string Version, std::string Instructions)
-	: m_Name(std::move(Name)), m_Version(std::move(Version)), m_Instructions(std::move(Instructions))
+McpServer::McpServer(std::string Name, std::string Version, std::string Instructions, bool Verbose)
+	: m_Name(std::move(Name)), m_Version(std::move(Version)), m_Instructions(std::move(Instructions)), m_Verbose(Verbose)
 {
 }
 
@@ -88,6 +102,35 @@ void McpServer::AddTool(McpTool Tool)
 }
 
 HttpResponse McpServer::HandleHttp(const HttpRequest& Request)
+{
+	std::vector<std::string> Tools;
+	HttpResponse Response = HandleHttpRequest(Request, Tools);
+
+	if (m_Verbose)
+	{
+		std::string Summary;
+		if (Tools.empty())
+		{
+			Summary = Request.Method + " " + Request.Path;
+		}
+		else
+		{
+			Summary = Tools.size() > 1 ? "tools " : "tool ";
+			for (size_t i = 0; i < Tools.size(); i++)
+			{
+				if (i > 0)
+					Summary += ", ";
+				Summary += Tools[i];
+			}
+		}
+		Summary += " -> " + std::to_string(Response.Status);
+		Misc::Print(Summary);
+	}
+
+	return Response;
+}
+
+HttpResponse McpServer::HandleHttpRequest(const HttpRequest& Request, std::vector<std::string>& Tools)
 {
 	if (Request.Path != "/mcp")
 	{
@@ -136,6 +179,7 @@ HttpResponse McpServer::HandleHttp(const HttpRequest& Request)
 		Json Replies = Json::array();
 		for (const Json& Item : Message)
 		{
+			CollectToolName(Item, Tools);
 			Json ItemReply = HandleMessage(Item);
 			if (!ItemReply.is_null())
 				Replies.push_back(std::move(ItemReply));
@@ -145,6 +189,7 @@ HttpResponse McpServer::HandleHttp(const HttpRequest& Request)
 	}
 	else
 	{
+		CollectToolName(Message, Tools);
 		Reply = HandleMessage(Message);
 	}
 

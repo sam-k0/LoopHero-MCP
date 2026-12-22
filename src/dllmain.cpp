@@ -1,4 +1,6 @@
 #include <Windows.h>
+#include <algorithm>
+#include <cctype>
 #include <memory>
 #include "Plugin.hpp"
 #include "GameThread.hpp"
@@ -37,6 +39,14 @@ static std::string ReadSetting(const char* Key, const char* Default)
 		return Default;
 	}
 	return Value;
+}
+
+// True/1/yes/on enable a boolean setting, anything else disables it
+static bool ReadBoolSetting(const char* Key, bool Default)
+{
+	std::string Value = ReadSetting(Key, Default ? "1" : "0");
+	std::transform(Value.begin(), Value.end(), Value.begin(), [](unsigned char c) { return static_cast<char>(tolower(c)); });
+	return Value == "1" || Value == "true" || Value == "yes" || Value == "on";
 }
 
 // Runs on the game thread once per frame, so this is where queued tool calls touch the game
@@ -101,7 +111,7 @@ DllExport YYTKStatus PluginEntry(YYTKPlugin* PluginObject)
 		Instructions += std::string(" ") + Category.Instructions;
 	}
 
-	g_Mcp = std::make_unique<McpServer>("loophero-mcp", gPluginVersion, Instructions);
+	g_Mcp = std::make_unique<McpServer>("loophero-mcp", gPluginVersion, Instructions, ReadBoolSetting("Verbose", false));
 	for (const ToolCategory* Category : Enabled)
 		Category->Register(*g_Mcp);
 
