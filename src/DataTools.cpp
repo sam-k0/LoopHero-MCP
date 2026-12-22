@@ -60,6 +60,44 @@ namespace
 		return Instance;
 	}
 
+	// --- Variable type checks (game thread only) ---
+
+	bool IsNumberKind(int Kind)
+	{
+		return Kind == VALUE_REAL || Kind == VALUE_INT32 || Kind == VALUE_INT64;
+	}
+
+	bool IsNullKind(int Kind)
+	{
+		return Kind == VALUE_UNDEFINED || Kind == VALUE_UNSET || Kind == VALUE_NULL;
+	}
+
+	bool SameType(int OriginalKind, int NewKind)
+	{
+		if (IsNumberKind(OriginalKind) && IsNumberKind(NewKind))
+			return true;
+		if (IsNullKind(OriginalKind) && IsNullKind(NewKind))
+			return true;
+		return OriginalKind == NewKind;
+	}
+
+	const char* TypeName(int Kind)
+	{
+		if (IsNumberKind(Kind))
+			return "number";
+		if (IsNullKind(Kind))
+			return "null";
+		switch (Kind)
+		{
+		case VALUE_BOOL: return "bool";
+		case VALUE_STRING: return "string";
+		case VALUE_ARRAY: return "array";
+		case VALUE_OBJECT: return "struct";
+		case VALUE_PTR: return "pointer";
+		default: return "another type";
+		}
+	}
+
 	// --- Tools (game thread only) ---
 
 	Json GameOverview(const Json&)
@@ -180,7 +218,20 @@ namespace
 		if (!Value)
 			throw std::runtime_error("Argument 'value' is required");
 
+		bool Exists = Target == INSTANCE_GLOBAL
+			? static_cast<bool>(Call("variable_global_exists", { Name }))
+			: static_cast<bool>(Call("variable_instance_exists", { Target, Name }));
+		if (!Exists)
+			throw std::runtime_error("Variable '" + Name + "' doesn't exist (see get_variables)");
+
+		YYRValue Original = ReadVariable(Target, Name);
 		YYRValue NewValue = FromJson(*Value);
+		if (!SameType(KindOf(Original), KindOf(NewValue)))
+		{
+			throw std::runtime_error("Variable '" + Name + "' is of type " + TypeName(KindOf(Original)) +
+				", can't set it to " + TypeName(KindOf(NewValue)));
+		}
+
 		if (Target == INSTANCE_GLOBAL)
 			Call("variable_global_set", { Name, NewValue });
 		else
@@ -273,7 +324,7 @@ void RegisterDataTools(McpServer& Server)
 	SetSchema["properties"]["instance"] = InstanceProperty();
 	Server.AddTool(GameThreadTool(
 		"set_variable",
-		"Sets a variable on an instance or a global variable and returns the stored value. Changes the running game.",
+		"Sets an existing variable on an instance or a global variable and returns the stored value. The new value must have the same type as the current one. Changes the running game.",
 		std::move(SetSchema),
 		SetVariable));
 
