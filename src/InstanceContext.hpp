@@ -4,7 +4,7 @@
 
 // Game scripts that use self (e.g. __card_name) need a CInstance*, which builtins can't hand out for an instance id.
 // Work queued here runs from the code execute callback the next time one of the instance's events runs,
-// with that instance as self, like a GML with() block. Game thread only.
+// with that instance as self, like a GML with() block. Other than OnCodeExecute, these may be called from any thread.
 namespace InstanceContext
 {
 	void Queue(double Instance, std::function<void(CInstance* Self)> Work);

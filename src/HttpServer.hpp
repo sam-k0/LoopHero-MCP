@@ -5,7 +5,6 @@
 #include <functional>
 #include <thread>
 #include <mutex>
-#include <condition_variable>
 #include <atomic>
 #include <set>
 
@@ -51,6 +50,6 @@ private:
 	std::atomic<bool> m_Running = false;
 
 	std::mutex m_ClientsLock;
-	std::condition_variable m_ClientsDone;
 	std::set<uintptr_t> m_Clients;
+	std::vector<std::thread> m_ClientThreads;
 };

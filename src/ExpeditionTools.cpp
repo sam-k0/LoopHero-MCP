@@ -214,6 +214,13 @@ namespace
 		return Name;
 	}
 
+	// Runtime card name, empty if there is none
+	std::string CardName(int CardIndex)
+	{
+		std::string Name = CardNameFromTexts(CardIndex);
+		return Name.empty() ? CardNameFromFile(CardIndex) : Name;
+	}
+
 	// Cards in hand, left to right
 	std::vector<double> HandCards()
 	{
@@ -280,9 +287,36 @@ namespace
 		return Values;
 	}
 
+	// Drops queued work unless dismissed, so a timeout/shutdown can't leave work for a later card event
+	class InstanceWorkGuard
+	{
+	public:
+		explicit InstanceWorkGuard(const std::vector<double>& Instances) : m_Instances(Instances) {}
+		~InstanceWorkGuard() { CancelAll(); }
+
+		InstanceWorkGuard(const InstanceWorkGuard&) = delete;
+		InstanceWorkGuard& operator=(const InstanceWorkGuard&) = delete;
+
+		void CancelAll()
+		{
+			if (!m_Active)
+				return;
+			m_Active = false;
+			for (double Instance : m_Instances)
+				InstanceContext::Cancel(Instance);
+		}
+
+		void Dismiss() { m_Active = false; }
+
+	private:
+		const std::vector<double>& m_Instances;
+		bool m_Active = true;
+	};
+
 	// Waits until the work queued for Instances ran (one frame per check), so the result can be read back
 	void WaitForInstanceWork(const std::vector<double>& Instances)
 	{
+		InstanceWorkGuard Guard(Instances);
 		for (int Frame = 0; Frame < 120; Frame++)
 		{
 			bool Waiting = GameThread::Run([Instances]() -> Json {
@@ -298,11 +332,7 @@ namespace
 		}
 
 		// Instances without a single event in 120 frames, don't let their work run at some random later point
-		GameThread::Run([Instances]() -> Json {
-			for (double Instance : Instances)
-				InstanceContext::Cancel(Instance);
-			return nullptr;
-		});
+		Guard.CancelAll();
 	}
 
 	Json GetCards(const Json&)
@@ -354,19 +384,23 @@ namespace
 		// The create event puts each new card into slot instance_number - 1
 		CompactHand();
 
-		Json Cards = Json::array();
 		double CardObject = ObjectIndexByName("o_card");
-		for (double CardIndex : CardIndexes)
+		std::vector<double> Created;
 		{
-			double Slot = InstanceCount("o_card");
-			double Card = static_cast<double>(Call("instance_create_depth", { Slot * 50.0, HAND_Y, -10500.0 - Slot, CardObject }));
-			Call("variable_instance_set", { Card, "card_index", CardIndex });
-			InstanceContext::Queue(Card, [](CInstance* Self) {
-				InstanceContext::CallScript(Self, YYRValue(std::string("__card_name")));
-			});
-			Cards.push_back(Card);
+			InstanceWorkGuard Guard(Created);
+			for (double CardIndex : CardIndexes)
+			{
+				double Slot = InstanceCount("o_card");
+				double Card = static_cast<double>(Call("instance_create_depth", { Slot * 50.0, HAND_Y, -10500.0 - Slot, CardObject }));
+				Call("variable_instance_set", { Card, "card_index", CardIndex });
+				Created.push_back(Card);
+				InstanceContext::Queue(Card, [](CInstance* Self) {
+					InstanceContext::CallScript(Self, YYRValue(std::string("__card_name")));
+				});
+			}
+			Guard.Dismiss();
 		}
-		return Cards;
+		return Created;
 	}
 
 	Json AddCards(const Json& Args)
@@ -400,18 +434,26 @@ namespace
 				throw std::runtime_error(std::to_string(static_cast<long long>(Card)) + " is not a card in the hand (use the ids from get_cards)");
 		}
 
+		InstanceWorkGuard Guard(Cards);
 		for (double Card : Cards)
 		{
 			InstanceContext::Queue(Card, [Card](CInstance* Self) {
 				InstanceContext::CallScript(Self, ReadVariable(Card, "card_destroy"));
 			});
 		}
+		Guard.Dismiss();
 		return nullptr;
 	}
 
 	Json RemoveCards(const Json& Args)
 	{
-		std::vector<double> Cards = NumberListArg(Args, "ids");
+		std::vector<double> Given = NumberListArg(Args, "ids");
+		std::vector<double> Cards;
+		for (double Card : Given)
+		{
+			if (std::find(Cards.begin(), Cards.end(), Card) == Cards.end())
+				Cards.push_back(Card);
+		}
 		GameThread::Run([Cards] { return StartRemoveCards(Cards); });
 		WaitForInstanceWork(Cards);
 

@@ -1,4 +1,5 @@
 #include "GameThread.hpp"
+#include <atomic>
 #include <deque>
 #include <future>
 #include <memory>
@@ -11,6 +12,7 @@ namespace
 	{
 		std::function<Json()> Work;
 		std::promise<Json> Result;
+		std::atomic<bool> Cancelled{ false };
 	};
 
 	std::mutex g_Lock;
@@ -33,19 +35,29 @@ Json GameThread::Run(std::function<Json()> Work, std::chrono::milliseconds Timeo
 
 	if (Result.wait_for(Timeout) != std::future_status::ready)
 	{
-		// Drop it if it hasn't started yet, so it doesn't run after the caller gave up
-		std::lock_guard Lock(g_Lock);
-		for (auto It = g_Queue.begin(); It != g_Queue.end(); ++It)
+		bool Removed = false;
 		{
-			if (*It == NewJob)
+			std::lock_guard Lock(g_Lock);
+			for (auto It = g_Queue.begin(); It != g_Queue.end(); ++It)
 			{
-				g_Queue.erase(It);
-				throw std::runtime_error("Timed out waiting for the game thread (is the game frozen or loading?)");
+				if (*It == NewJob)
+				{
+					g_Queue.erase(It);
+					Removed = true;
+					break;
+				}
 			}
+			// If Pump already took it, ask it not to start the job (or ignore its result)
+			if (!Removed)
+				NewJob->Cancelled.store(true);
 		}
+
+		// Drop it if it hasn't started yet, so it doesn't run after the caller gave up.
+		// If the game thread already picked it up, don't wait past the timeout for it to finish.
+		if (Removed || Result.wait_for(std::chrono::milliseconds(0)) != std::future_status::ready)
+			throw std::runtime_error("Timed out waiting for the game thread (is the game frozen or loading?)");
 	}
 
-	// Either ready, or the game thread is running it right now
 	return Result.get();
 }
 
@@ -59,6 +71,9 @@ void GameThread::Pump()
 
 	for (auto& CurrentJob : Jobs)
 	{
+		if (CurrentJob->Cancelled.load())
+			continue;
+
 		try
 		{
 			CurrentJob->Result.set_value(CurrentJob->Work());

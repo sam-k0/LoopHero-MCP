@@ -4,7 +4,6 @@
 #include <ws2tcpip.h>
 #include <algorithm>
 #include <cctype>
-#include <chrono>
 
 namespace
 {
@@ -158,13 +157,20 @@ void HttpServer::Stop()
 	if (m_AcceptThread.joinable())
 		m_AcceptThread.join();
 
-	std::unique_lock Lock(m_ClientsLock);
-	for (uintptr_t Client : m_Clients)
-		shutdown(static_cast<SOCKET>(Client), SD_BOTH);
+	std::vector<std::thread> ClientThreads;
+	{
+		std::lock_guard Lock(m_ClientsLock);
+		for (uintptr_t Client : m_Clients)
+			shutdown(static_cast<SOCKET>(Client), SD_BOTH);
+		ClientThreads.swap(m_ClientThreads);
+	}
 
-	// Connection threads remove themselves; don't hang forever if a handler is stuck
-	m_ClientsDone.wait_for(Lock, std::chrono::seconds(5), [this] { return m_Clients.empty(); });
-	Lock.unlock();
+	// The accept loop is gone, so no new connection threads can be queued
+	for (auto& ClientThread : ClientThreads)
+	{
+		if (ClientThread.joinable())
+			ClientThread.join();
+	}
 
 	WSACleanup();
 }
@@ -188,9 +194,8 @@ void HttpServer::AcceptLoop()
 				break;
 			}
 			m_Clients.insert(Client);
+			m_ClientThreads.emplace_back(&HttpServer::ServeConnection, this, static_cast<uintptr_t>(Client));
 		}
-
-		std::thread(&HttpServer::ServeConnection, this, static_cast<uintptr_t>(Client)).detach();
 	}
 }
 
@@ -321,5 +326,4 @@ Done:
 
 	std::lock_guard Lock(m_ClientsLock);
 	m_Clients.erase(ClientHandle);
-	m_ClientsDone.notify_all();
 }
