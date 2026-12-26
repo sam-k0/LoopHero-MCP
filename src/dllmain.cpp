@@ -74,7 +74,6 @@ static YYTKStatus PluginUnload()
 	if (g_pCodeCallback)
 		PmRemoveCallback(g_pCodeCallback);
 
-	Misc::Print("Stopped");
 	return YYTK_OK;
 }
 
@@ -104,7 +103,7 @@ DllExport YYTKStatus PluginEntry(YYTKPlugin* PluginObject)
 	{
 		if (atoi(ReadSetting(Category.Setting, "1").c_str()) == 0)
 		{
-			Misc::Print(std::string(Category.Setting) + " are disabled in options.ini");
+			Misc::Print(std::string(Category.Setting) + " are disabled in options.ini", CLR_YELLOW);
 			continue;
 		}
 		Enabled.push_back(&Category);
